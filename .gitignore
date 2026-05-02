@@ -1,0 +1,23 @@
+# Cursor / local IDE
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+.venv/
+env/
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / logs (runtime)
+.pytest_cache/
+.coverage
+htmlcov/
+*.log

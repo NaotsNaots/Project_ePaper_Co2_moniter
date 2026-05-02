@@ -1,0 +1,16 @@
+# e-Paper Display
+Pillow>=9.0.0
+
+# I2C Communication
+smbus2>=0.4.2
+
+# Sensor: Sensirion SCD40 CO2
+# Option A: Official driver (uncomment if needed)
+# sensirion-i2c-scd>=0.2.0
+# sensirion-i2c-driver>=0.1.0
+
+# GPIO Control (if using RPi GPIO for buzzer)
+# rpi-lgpio>=0.6
+
+# Utilities
+python-dotenv>=0.19.0

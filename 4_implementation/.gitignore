@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.class
+*.so
+!lib/**/*.so
+.Python
+env/
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project specific
+config/settings_local.py
+.env
+logs/
+*.log
+
+# OS
+.DS_Store
+*.pyc
+.pytest_cache/
