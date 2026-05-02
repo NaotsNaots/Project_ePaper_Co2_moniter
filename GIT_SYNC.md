@@ -1,170 +1,83 @@
-# Git-based Sync Setup Guide
+# Git / GitHub 運用ガイド
 
-## Overview
-`git_sync.sh` スクリプトは、Raspberry Pi上のGitリポジトリを同期します。
+**正本**: GitHub 上のモノレポ（設計ドキュメント + `4_implementation/`）。  
+ラズパイには設計書を置かず、**実装フォルダだけ**を取り込む。
 
-## Prerequisites
+---
 
-### PC側
-- Git がインストール済み
-- SSH が設定済み（`~/.ssh/config` にRaspberry Pi のホスト定義）
+## 1. PC：リポジトリの取得・更新
 
-### Raspberry Pi側
-- Git リポジトリ初期化完了：`~/Project_ePaper_Co2_moniter/`
-- 基本ファイル（README.md, requirements.txt等）が配置済み
-
-## セットアップ手順
-
-### 1. SSH Host Alias 設定
-`~/.ssh/config` に以下を追加してください：
-```
-Host <YOUR_RPI_HOSTNAME>
-    HostName <YOUR_RPI_IP>
-    User <YOUR_RPI_USER>
-    IdentityFile ~/.ssh/id_ed25519
-```
-
-接続確認：
 ```bash
-ssh <YOUR_RPI_HOSTNAME> "echo OK"
+git clone https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
+cd <YOUR_REPO>
 ```
 
-### 2. Raspberry Pi 側での初期準備（既完了）
-- Git リポジトリ初期化
-- フォルダ構造作成（src/, config/, tests/）
-- 基本ファイル配置（requirements.txt, README.md など）
+以降の更新:
 
-## 使い方
-
-### 初回同期（クローン）
 ```bash
-./git_sync.sh <YOUR_RPI_HOSTNAME>
+git pull origin main
 ```
-→ `4_implementation/` フォルダが作成され、ラズパイのGitリポジトリがクローンされます
 
-### 以降の同期（プル）
+設計書の編集・実装の編集・コミットはすべてここで行い、`git push origin main` で GitHub に反映する。
+
+---
+
+## 2. GitHub へ初回公開（PC）
+
+GitHub 上で空のリポジトリを作成したうえで:
+
 ```bash
-./git_sync.sh <YOUR_RPI_HOSTNAME>
-```
-→ ラズパイでのコミットが自動的に取得されます
-
-### 注意事項
-- `4_implementation/` フォルダ内のコードは**読み取り専用**と考える
-- 修正が必要な場合は、ラズパイ側で修正してコミット
-- PC側で勝手に編集しないこと
-
-## 出力例
-
-### 初回実行時（クローン）
-```
-========================================
-ePaper CO2 Monitor - Git Sync
-========================================
-
-ℹ Testing SSH connection to raspberrypi...
-✓ SSH connection OK
-
-ℹ Checking remote Git repository...
-✓ Remote repository found
-
-ℹ First sync: Cloning repository...
-✓ Repository cloned
-
-Next steps:
-  1. Review code in: ./4_implementation
-  2. Compare with design: ../3_detailed_design/
-  3. Document review in: ../reviews/
-
-========================================
-Sync Complete
-========================================
+cd /path/to/Project_ePaper_Co2_moniter
+git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
+git push -u origin main
 ```
 
-### 以降の実行時（プル）
-```
-========================================
-ePaper CO2 Monitor - Git Sync
-========================================
+GitHub CLI 例: `gh repo create <YOUR_REPO> --public --source=. --remote=origin --push`
 
-ℹ Testing SSH connection to raspberrypi...
-✓ SSH connection OK
+---
 
-ℹ Checking remote Git repository...
-✓ Remote repository found
+## 3. Raspberry Pi：`4_implementation/` だけを取得（sparse checkout）
 
-ℹ Updating from remote...
-Already up to date.
-✓ Repository updated
+設計ドキュメント（`1_requirements/` 等）はワークツリーに出さない。Git 2.25+ 推奨。
 
-========================================
-Sync Complete
-========================================
-```
-
-## トラブルシューティング
-
-### SSH接続エラー
-```
-✗ Cannot connect to <YOUR_RPI_HOSTNAME>
-```
-
-**原因と対策：**
-1. SSH設定確認
-   ```bash
-   cat ~/.ssh/config | grep -A 3 "Host <YOUR_RPI_HOSTNAME>"
-   ```
-
-2. 直接接続テスト
-   ```bash
-   ssh <YOUR_RPI_HOSTNAME> "hostname"
-   ```
-
-3. IPアドレスで指定する場合
-   ```bash
-   ./git_sync.sh 192.168.x.x
-   ```
-
-### Git リポジトリが見つからない
-```
-✗ Git repository not found at <YOUR_RPI_HOSTNAME>:~/Project_ePaper_Co2_moniter
-```
-
-→ ラズパイ側でGit初期化がまだです。以下を実行：
 ```bash
-ssh <YOUR_RPI_HOSTNAME> "git init ~/Project_ePaper_Co2_moniter"
+mkdir -p ~/Project_ePaper_Co2_moniter && cd ~/Project_ePaper_Co2_moniter
+
+git clone --filter=blob:none --sparse https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git .
+git sparse-checkout init --cone
+git sparse-checkout set 4_implementation
 ```
 
-### ローカル変更がある場合のプル失敗
-```
-⚠ Local changes detected (not pulling)
-```
+更新:
 
-→ PC側の`4_implementation/`フォルダで勝手に編集した場合
 ```bash
-cd 4_implementation/
-git stash          # 変更を一時保存
-../git_sync.sh <YOUR_RPI_HOSTNAME>  # 再度実行
+cd ~/Project_ePaper_Co2_moniter
+git pull origin main
 ```
 
-## マネジメントレビューワークフロー
+実行例（プロジェクト内の実装ディレクトリで）:
 
-1. **同期実行**
-   ```bash
-   ./git_sync.sh <YOUR_RPI_HOSTNAME>
-   ```
+```bash
+cd ~/Project_ePaper_Co2_moniter/4_implementation
+python3 -m pip install -r requirements.txt
+python3 src/main.py
+```
 
-2. **詳細設計と実装を並べて確認**
-   ```
-   左：3_detailed_design/  中央：4_implementation/  右：reviews/
-   ```
+### ラズパイで実装だけコミットして push する場合
 
-3. **レビューテンプレートを使用**
-   ```bash
-   cp reviews/code_review_template.md reviews/code_review_$(date +%Y-%m-%d).md
-   # テンプレートを埋める
-   ```
+実装の変更を GitHub に載せるときは、リポジトリルートでコミット対象を `4_implementation/` に限定するのではなく、**モノレポ全体の clone（非 sparse）で作業する PC から push する**のが簡単。  
+どうしても RPi から push する場合は、同じ sparse clone でも `4_implementation` 配下の変更をコミットできるが、**親ディレクトリは sparse のため `git add` のパスに注意する**（通常は `cd ~/Project_ePaper_Co2_moniter` で `git add 4_implementation/`, `git commit`, `git push`）。
 
-4. **変更が必要な場合：**
-   - レビュー指摘をラズパイ側の開発者に連絡
-   - ラズパイ側で修正→ `git commit`
-   - PC側で `./git_sync.sh <YOUR_RPI_HOSTNAME>` を再実行
+---
+
+## 4. マネジメントレビュー（PC）
+
+```
+左：3_detailed_design/  中央：4_implementation/  右：reviews/
+```
+
+---
+
+## 5. 参考：旧 `git_sync.sh`（SSH 直クローン）
+
+過去はラズパイ上の Git を `git clone pi64:...` で PC の `4_implementation/` に取り込む方式だった。**GitHub を正とする運用では不要**。スクリプトはリポジトリに残しているが、新規セットアップでは上記の `git clone` / `git pull` を使う。

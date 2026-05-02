@@ -20,7 +20,7 @@ Project_ePaper_Co2_moniter/
 │   ├── state_machine.md   # アプリケーション状態遷移図
 │   └── sequence_diagram.md # シーケンス図
 │
-├── 4_implementation/      # 実装コード（ラズパイからGit同期）
+├── 4_implementation/      # 実装コード（GitHub と同期）
 │   ├── src/               # ソースコード
 │   ├── tests/             # テスト
 │   └── config/            # 設定ファイル・アイコン
@@ -28,8 +28,8 @@ Project_ePaper_Co2_moniter/
 ├── reviews/               # レビュー記録
 │
 ├── SCOPE.md               # 成果物一覧・プロジェクトスコープ
-├── git_sync.sh            # ラズパイとのGit同期スクリプト
-├── GIT_SYNC.md            # Git同期セットアップガイド
+├── git_sync.sh            # （参考）旧SSH同期スクリプト — GitHub運用では不要
+├── GIT_SYNC.md            # GitHub / sparse checkout 手順
 └── README.md              # このファイル
 ```
 
@@ -41,11 +41,12 @@ ssh <YOUR_RPI_HOSTNAME> "hostname"
 # → "raspberrypi" と表示されれば接続OK
 ```
 
-### 2. コード同期（初回：クローン）
+### 2. リポジトリの取得（初回）
 ```bash
-./git_sync.sh <YOUR_RPI_HOSTNAME>
+git clone https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
+cd <YOUR_REPO>
 ```
-→ `4_implementation/` フォルダにラズパイのGitリポジトリがクローンされます
+設計書と実装がすべて揃う。ラズパイでは `4_implementation/` だけ取り込む手順は `GIT_SYNC.md` を参照。
 
 ### 3. 管理レビュー
 ```
@@ -54,11 +55,10 @@ ssh <YOUR_RPI_HOSTNAME> "hostname"
 
 詳細設計とコードを並べて確認し、レビュー結果を`reviews/`に記録
 
-### 4. 以降の同期（更新）
+### 4. 以降の更新
 ```bash
-./git_sync.sh <YOUR_RPI_HOSTNAME>
+git pull origin main
 ```
-→ ラズパイ側の最新コミットを取得
 
 ## 開発フロー
 
@@ -70,9 +70,8 @@ PC Side (Management)              RPi Side (Development)
   2_basic_design/
   3_detailed_design/      ────────→  Design Reference
 
-  4_implementation/ ←──git clone/pull── Source of Truth
-  (読み取り専用)                     src/, config/, tests/
-                                    (Git repository)
+  4_implementation/ ←── GitHub (git pull / push)
+                      設計書は PC のみ
 
   reviews/ ─────────────────────→ Feedback & Notes
 ```
@@ -82,8 +81,8 @@ PC Side (Management)              RPi Side (Development)
 | ファイル | 目的 |
 |---------|------|
 | `SCOPE.md` | 成果物一覧・プロジェクトスコープ |
-| `git_sync.sh` | ラズパイのGitリポジトリをPC に同期 |
-| `GIT_SYNC.md` | Git同期セットアップガイド |
+| `GIT_SYNC.md` | GitHub 運用・ラズパイ sparse checkout |
+| `git_sync.sh` | （参考）旧 SSH 同期 — 不要なら無視可 |
 | `3_detailed_design/class_diagram.md` | ソフトウェアアーキテクチャリファレンス |
 | `3_detailed_design/state_machine.md` | アプリケーション状態遷移図 |
 | `3_detailed_design/sequence_diagram.md` | シーケンス図 |
@@ -91,12 +90,12 @@ PC Side (Management)              RPi Side (Development)
 
 ## 有用なコマンド
 
-### 同期実行
+### 更新
 ```bash
-./git_sync.sh <YOUR_RPI_HOSTNAME>
+git pull origin main
 ```
 
-### ラズパイ側の状態確認
+### ラズパイ側のコミット履歴確認（sparse clone 済みの場合）
 ```bash
 ssh <YOUR_RPI_HOSTNAME> "cd ~/Project_ePaper_Co2_moniter && git log --oneline -5"
 ```
@@ -110,8 +109,7 @@ cat config/settings.py
 
 ## 重要事項
 
-- **4_implementation/ フォルダ**: ラズパイからGit同期されたコード（PC側では読み取り専用）
-  - 修正が必要な場合はラズパイ側で修正→`git commit`→ PC側で`./git_sync.sh <YOUR_RPI_HOSTNAME>`
+- **4_implementation/**: GitHub と同期。変更はコミットして `git push`（PC または RPi から可。詳細は `GIT_SYNC.md`）
 
 - **reviews/ フォルダ**: PC側で記録（ラズパイ側では参照）
   - レビュー指摘、設計との乖離、改善提案などを記録
@@ -120,30 +118,16 @@ cat config/settings.py
 
 詳細は `GIT_SYNC.md` を参照。
 
-## GitHub へ公開する（ポートフォリオ用）
+## GitHub（ポートフォリオ）
 
-1. **単一リポジトリにする**: `4_implementation/.git` が残っている場合、GitHub に丸ごと載せる前に削除する（ネストしたリポジトリのままだと親リポジトリで扱いづらい）。
-
-```bash
-rm -rf 4_implementation/.git
-```
-
-   その後 RPi との同期用クローンは、`GIT_SYNC.md` の手順で再度 `git_sync.sh` から作り直せる。
-
-2. **除外**: ルート `.gitignore` に `.claude/` などローカル用パスが含まれる。秘密情報用の `.env` もコミットしない。
-3. **初回プッシュ**（GitHub 上で空リポジトリを作成済みとする）:
+このリポジトリは **ルートで 1 本の Git**（`4_implementation` のネストした `.git` はない）。初回コミット済みなら次だけでよい。
 
 ```bash
-cd /path/to/Project_ePaper_Co2_moniter
-git init
-git add .
-git status   # 含めたくないファイルがないか確認
-git commit -m "Initial commit: ePaper CO2 monitor design and implementation"
-git branch -M main
 git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
 git push -u origin main
 ```
 
-GitHub CLI (`gh`) を使う場合: `gh repo create <YOUR_REPO> --public --source=. --remote=origin --push`
+空リポジトリをまだ作っていない場合は GitHub 上で作成してから上記を実行。`gh repo create <REPO> --public --source=. --remote=origin --push` でも可。
 
-4. **公開後の RPi 同期**: クローン先の `4_implementation` は RPi 上の Git とは別物。日常開発は RPi でコミットし、`git_sync.sh` で PC に取り込む運用は引き続き可能（ローカルで `4_implementation` を RPi リモートへ接続し直すこともできる）。
+- **除外**: `.gitignore` の `.claude/`、`.env` などに注意。
+- **ラズパイ**: 設計書なしで実装だけ欲しい場合は `GIT_SYNC.md` の **sparse checkout**。
